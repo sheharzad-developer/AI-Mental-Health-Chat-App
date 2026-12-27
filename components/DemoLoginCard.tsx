@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useFormStatus } from "react-dom";
 
 type Props = {
   email: string;
@@ -10,47 +11,33 @@ type Props = {
 
 export function DemoLoginCard({ email, password, action }: Props) {
   return (
-    <div className="mt-5 rounded-xl border border-teal-200/70 bg-teal-50/60 p-4 text-left dark:border-teal-900/60 dark:bg-teal-950/30">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-sm font-semibold text-teal-900 dark:text-teal-200">
-            Try the demo
-          </p>
-          <p className="mt-0.5 text-xs text-teal-800/80 dark:text-teal-300/80">
-            No sign-up needed — use these shared credentials.
-          </p>
-        </div>
-        <span className="rounded-full bg-teal-600/10 px-2 py-0.5 text-[0.65rem] font-medium uppercase tracking-wider text-teal-700 dark:bg-teal-400/10 dark:text-teal-300">
-          Demo
-        </span>
-      </div>
-
-      <div className="mt-3 grid gap-2">
-        <CredentialRow label="Email" value={email} />
-        <CredentialRow label="Password" value={password} mono />
-      </div>
-
-      <form action={action} className="mt-3">
-        <button
-          type="submit"
-          className="w-full rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-800 dark:bg-teal-600 dark:hover:bg-teal-500"
-        >
-          Sign in as demo
-        </button>
+    <div className="rounded-3xl bg-wash p-5">
+      <h3 className="font-medium">Just looking around?</h3>
+      <p className="mt-1 text-sm leading-relaxed text-ink-2">
+        Open a demo of your own, with sample chats to explore. Nobody else can see it, and it’s
+        cleared after two days.
+      </p>
+      <form action={action} className="mt-4">
+        <DemoButton />
       </form>
+      <dl className="mt-3 text-sm">
+        <Credential label="Email" value={email} />
+        <Credential label="Password" value={password} />
+      </dl>
     </div>
   );
 }
 
-function CredentialRow({
-  label,
-  value,
-  mono = false,
-}: {
-  label: string;
-  value: string;
-  mono?: boolean;
-}) {
+function DemoButton() {
+  const { pending } = useFormStatus();
+  return (
+    <button type="submit" disabled={pending} className="btn btn-ink w-full">
+      {pending ? "Opening the demo…" : "Open the demo"}
+    </button>
+  );
+}
+
+function Credential({ label, value }: { label: string; value: string }) {
   const [copied, setCopied] = useState(false);
 
   const copy = async () => {
@@ -64,27 +51,19 @@ function CredentialRow({
   };
 
   return (
-    <div className="flex items-center justify-between gap-2 rounded-md border border-teal-200/60 bg-white/70 px-3 py-2 text-xs dark:border-teal-900/50 dark:bg-stone-950/40">
-      <div className="min-w-0 flex-1">
-        <div className="text-[0.65rem] uppercase tracking-wider text-teal-700/80 dark:text-teal-300/70">
-          {label}
-        </div>
-        <div
-          className={`truncate text-stone-800 dark:text-stone-100 ${
-            mono ? "font-mono" : ""
-          }`}
+    <div className="flex items-center gap-3">
+      <dt className="w-20 shrink-0 text-ink-3">{label}</dt>
+      <dd className="flex min-w-0 flex-1 items-center gap-3">
+        <span className="min-w-0 flex-1 break-words">{value}</span>
+        <button
+          type="button"
+          onClick={copy}
+          aria-label={`Copy demo ${label.toLowerCase()}`}
+          className="shrink-0 rounded-full px-2.5 py-2 font-medium text-leaf hover:bg-wash-strong"
         >
-          {value}
-        </div>
-      </div>
-      <button
-        type="button"
-        onClick={copy}
-        className="shrink-0 rounded-md border border-teal-300/70 px-2 py-1 text-[0.7rem] font-medium text-teal-800 transition hover:bg-teal-100 dark:border-teal-800/70 dark:text-teal-200 dark:hover:bg-teal-900/40"
-        aria-label={`Copy ${label}`}
-      >
-        {copied ? "Copied" : "Copy"}
-      </button>
+          {copied ? "Copied" : "Copy"}
+        </button>
+      </dd>
     </div>
   );
 }

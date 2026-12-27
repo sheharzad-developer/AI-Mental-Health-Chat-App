@@ -5,81 +5,84 @@ import { signInAction, signUpAction } from "@/app/actions/auth";
 
 type Mode = "signin" | "signup";
 
-export function AuthForm({ initialMode = "signin" }: { initialMode?: Mode }) {
+export function AuthForm({
+  initialMode = "signin",
+  temporary,
+}: {
+  initialMode?: Mode;
+  /** Whether accounts made on this server disappear after a while. */
+  temporary: boolean;
+}) {
   const [mode, setMode] = useState<Mode>(initialMode);
+  const [email, setEmail] = useState("");
   const isSignup = mode === "signup";
 
   const action = isSignup ? signUpAction : signInAction;
   const [state, formAction, isPending] = useActionState(action, { error: null });
 
   return (
-    <form action={formAction} className="mt-5 space-y-3" key={mode}>
+    <form action={formAction} className="space-y-4" key={mode}>
       {isSignup && (
-        <div>
-          <label className="mb-1 block text-xs font-medium text-stone-700 dark:text-stone-300">
-            Name <span className="text-stone-400">(optional)</span>
-          </label>
-          <input
-            name="name"
-            type="text"
-            placeholder="Your name"
-            maxLength={80}
-            className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/30 dark:border-stone-700 dark:bg-stone-950"
-          />
-        </div>
-      )}
-      <div>
-        <label className="mb-1 block text-xs font-medium text-stone-700 dark:text-stone-300">
-          Email
+        <label className="block">
+          <span className="mb-1.5 block text-sm font-medium">
+            Name <span className="font-normal text-ink-3">(optional)</span>
+          </span>
+          <input name="name" type="text" autoComplete="given-name" maxLength={80} className="field" />
         </label>
+      )}
+      <label className="block">
+        <span className="mb-1.5 block text-sm font-medium">Email</span>
         <input
           name="email"
           type="email"
           required
           autoComplete="email"
-          placeholder="you@example.com"
-          className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/30 dark:border-stone-700 dark:bg-stone-950"
+          value={email}
+          onChange={(e) => setEmail(e.target.value)}
+          className="field"
         />
-      </div>
-      <div>
-        <label className="mb-1 block text-xs font-medium text-stone-700 dark:text-stone-300">
-          Password
-        </label>
+      </label>
+      <label className="block">
+        <span className="mb-1.5 block text-sm font-medium">
+          Password{" "}
+          {isSignup && <span className="font-normal text-ink-3">(6 characters or more)</span>}
+        </span>
         <input
           name="password"
           type="password"
           required
           minLength={6}
           autoComplete={isSignup ? "new-password" : "current-password"}
-          placeholder="At least 6 characters"
-          className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/30 dark:border-stone-700 dark:bg-stone-950"
+          className="field"
         />
-      </div>
+      </label>
 
       {state?.error && (
-        <p className="rounded-md bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
+        <p role="alert" className="rounded-2xl bg-danger-wash px-4 py-3 text-sm text-danger">
           {state.error}
         </p>
       )}
 
-      <button
-        type="submit"
-        disabled={isPending}
-        className="w-full rounded-lg bg-teal-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-teal-700 disabled:cursor-not-allowed disabled:opacity-60"
-      >
-        {isPending ? "Please wait…" : isSignup ? "Create account" : "Sign in"}
+      {isSignup && temporary && (
+        <p className="text-sm leading-relaxed text-ink-2">
+          Accounts on this site are temporary. They’re deleted after a while.
+        </p>
+      )}
+
+      <button type="submit" disabled={isPending} className="btn btn-mint min-h-12 w-full">
+        {isPending ? "One moment…" : isSignup ? "Create account" : "Sign in"}
       </button>
 
-      <div className="text-center text-xs text-stone-600 dark:text-stone-400">
-        {isSignup ? "Already have an account?" : "Don't have an account?"}{" "}
+      <p className="text-center text-sm text-ink-2">
+        {isSignup ? "Already have an account?" : "New here?"}{" "}
         <button
           type="button"
           onClick={() => setMode(isSignup ? "signin" : "signup")}
-          className="font-medium text-teal-700 underline-offset-2 hover:underline dark:text-teal-300"
+          className="font-medium text-leaf underline underline-offset-4"
         >
-          {isSignup ? "Sign in" : "Sign up"}
+          {isSignup ? "Sign in" : "Create a free account"}
         </button>
-      </div>
+      </p>
     </form>
   );
 }

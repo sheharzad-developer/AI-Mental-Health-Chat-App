@@ -1,28 +1,63 @@
+/** Parts of messages that may mean someone is at risk. Written without apostrophes. */
+const RISK_PHRASES = [
+  "suicid", "unalive", "self harm", "selfharm",
+  "kill myself", "killing myself", "hurt myself", "hurting myself",
+  "harm myself", "harming myself", "cut myself", "cutting myself",
+  "hang myself", "shoot myself", "starve myself",
+  "to overdose", "overdose on", "i overdosed", "ive overdosed",
+  "take too many pills", "took too many pills", "taken too many pills",
+  "end my life", "ending my life", "take my life", "taking my life",
+  "take my own life", "taking my own life", "end it all", "ending it all",
+  "want to die", "wanting to die", "rather be dead", "better off dead", "better off without me",
+  "wish i was dead", "wish i were dead", "wish i wasnt alive",
+  "wish i was never born", "wish i had never been born", "wish id never been born",
+  "care if i die", "care if i live", "nobody would miss me", "no one would miss me",
+  "dont want to live", "dont want to be alive", "dont want to exist",
+  "dont want to be here anymore", "dont want to wake up anymore", "dont want to wake up tomorrow",
+  "and never wake up", "to never wake up", "hope i never wake up", "and not wake up",
+  "hope i dont wake up", "wish i didnt wake up", "wish i hadnt woken up",
+  "no reason to live", "any reason to live", "nothing to live for", "nothing left to live for",
+  "point in living", "point of living", "not worth living", "isnt worth living",
+  "tired of living", "tired of life", "tired of being alive", "hate being alive", "done with life",
+  "give up on life", "giving up on life", "given up on life", "gave up on life",
+  "cant go on",
+];
+
+/** An optional "the", "my old" and so on, for the phrases below. */
+const THE = "((a|an|the|this|that|my|our|his|her|their|any|next) (\\w+ )?)?";
+
 /**
- * Lightweight server-side check for possible acute risk language.
- * Intentionally conservative; complements (does not replace) model safety instructions.
+ * Everyday phrases that contain one of those by accident, like not wanting to live in
+ * a city. Keep them narrow: a missed risk is far worse than a false alarm.
+ */
+const HARMLESS = [
+  "want to diet",
+  "cut(ting)? myself (some slack|a break|off from)",
+  "(take|taking) my life(style| back| seriously| into my own hands| to the next level)",
+  "(live|living) (here|there|abroad|alone|together|with (him|her|them))",
+  `(live|living) (in|at|on|near|with) ${THE}(city|town|village|country|house|home|flat|apartment|dorm|hostel|street)`,
+  `(live|living) with ${THE}(parents?|family|mum|mom|mother|dad|father|brother|sister|husband|wife|partner|boyfriend|girlfriend|(room|flat) ?mates?)`,
+  `cant go on ${THE}(holiday|vacation|trip|date|walk|tour|stage|(mon|tues|wednes|thurs|fri|satur|sun)day)`,
+].map((phrase) => new RegExp(`${phrase}\\b`, "g"));
+
+/**
+ * A quick check for language that may mean acute risk. It leans towards offering
+ * help, and it complements (does not replace) the model's safety instructions.
  */
 export function mayIndicateAcuteRisk(text: string): boolean {
-  const t = text.toLowerCase();
-  const patterns = [
-    "suicid",
-    "kill myself",
-    "kill my self",
-    "end my life",
-    "want to die",
-    "wanna die",
-    "better off dead",
-    "self harm",
-    "self-harm",
-    "hurt myself",
-    "cut myself",
-    "no reason to live",
-    "end it all",
-    "can't go on",
-    "cannot go on",
-    "unalive",
-  ];
-  return patterns.some((p) => t.includes(p));
+  // Phones type curly apostrophes, and many people leave them out ("cant go on").
+  // Pasted or dictated text can carry line breaks or double spaces mid-phrase.
+  let t = text
+    .toLowerCase()
+    .replace(/['`\u2018\u2019\u02BC]/g, "")
+    .replace(/[\s\u2010-\u2015-]+/g, " ")
+    .replace(/\bwanna\b/g, "want to")
+    .replace(/\bdo not\b/g, "dont")
+    .replace(/\bcan ?not\b/g, "cant")
+    .replace(/\bmy self\b/g, "myself")
+    .replace(/\b(any more|any longer)\b/g, "anymore");
+  for (const phrase of HARMLESS) t = t.replace(phrase, " ");
+  return RISK_PHRASES.some((phrase) => t.includes(phrase));
 }
 
 export const CRISIS_RESPONSE = `Acknowledgment:

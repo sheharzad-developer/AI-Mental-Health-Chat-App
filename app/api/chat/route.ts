@@ -2,8 +2,10 @@ import { randomUUID } from "node:crypto";
 import { EventType } from "@ag-ui/core";
 import OpenAI from "openai";
 import { auth } from "@/auth";
-import { appendMessage, createChat } from "@/lib/chats";
+import { createChat, saveExchange } from "@/lib/chats";
 import { CRISIS_RESPONSE, mayIndicateAcuteRisk } from "@/lib/crisis";
+import { isDemo } from "@/lib/demo";
+import { sampleReply } from "@/lib/demo-content";
 import { streamGeminiChatWithFallback } from "@/lib/gemini-chat";
 import { WELLNESS_SYSTEM_PROMPT } from "@/lib/wellness-system-prompt";
 
@@ -30,12 +32,12 @@ const encodeSse = (event: AgUiEvent): string =>
 
 async function* streamReply(
   messages: ChatMessage[],
-  signal?: AbortSignal,
+  signal: AbortSignal,
 ): AsyncGenerator<string> {
   const geminiKey = process.env.GEMINI_API_KEY;
   if (geminiKey) {
     for await (const delta of streamGeminiChatWithFallback(geminiKey, messages)) {
-      if (signal?.aborted) return;
+      if (signal.aborted) return;
       yield delta;
     }
     return;
@@ -56,7 +58,7 @@ async function* streamReply(
       { signal },
     );
     for await (const part of stream) {
-      if (signal?.aborted) return;
+      if (signal.aborted) return;
       const delta = part.choices[0]?.delta?.content;
       if (delta) yield delta;
     }
@@ -68,7 +70,36 @@ async function* streamReply(
   );
 }
 
+/**
+ * The same, but someone trying the demo always gets an answer. When the AI can't
+ * be reached, because no key is set or its free quota is used up, they see a
+ * reply that says it's only a sample.
+ */
+async function* streamDemoReply(
+  messages: ChatMessage[],
+  signal: AbortSignal,
+): AsyncGenerator<string> {
+  let answered = false;
+  try {
+    for await (const delta of streamReply(messages, signal)) {
+      answered ||= delta.trim() !== "";
+      yield delta;
+    }
+  } catch (e) {
+    if (answered || signal.aborted) throw e;
+    console.error("[chat] No AI reply, so the demo shows a sample:", e instanceof Error ? e.message : e);
+  }
+  if (!answered && !signal.aborted) yield sampleReply(messages);
+}
+
 export async function POST(req: Request) {
+  const session = await auth();
+  const email = session?.user?.email;
+  // Without this, anyone could use up the AI quota from outside the app.
+  if (!email) {
+    return Response.json({ error: "You’ve been signed out. Please sign in again." }, { status: 401 });
+  }
+
   let input: RunAgentInputLite;
   try {
     input = (await req.json()) as RunAgentInputLite;
@@ -94,9 +125,7 @@ export async function POST(req: Request) {
 
   const last = sanitized[sanitized.length - 1];
   const userText = last?.role === "user" ? last.content : "";
-
-  const session = await auth();
-  const email = session?.user?.email ?? null;
+  const sentAt = new Date();
 
   const encoder = new TextEncoder();
   const reqSignal = req.signal;
@@ -105,6 +134,18 @@ export async function POST(req: Request) {
     async start(controller) {
       const send = (event: AgUiEvent) => {
         controller.enqueue(encoder.encode(encodeSse(event)));
+      };
+
+      // The stream is closed only in `finally` below, so every path out of the
+      // try block closes it exactly once. Closing twice throws, and because the
+      // crisis path never awaits, that error used to replace the queued crisis
+      // response before a single byte reached the user.
+      const close = () => {
+        try {
+          controller.close();
+        } catch {
+          // Client already disconnected, so the stream is cancelled.
+        }
       };
 
       // Defeat Next.js dev-server / proxy buffering: an SSE comment line of
@@ -133,17 +174,15 @@ export async function POST(req: Request) {
             delta: CRISIS_RESPONSE,
           });
           send({ type: EventType.RUN_FINISHED, threadId, runId });
-          controller.close();
           return;
         }
 
-        // Resolve or create the persistent chat row for signed-in users, and
-        // surface the resulting id as shared state so the client can sync.
+        // Resolve or create the persistent chat row, and surface the
+        // resulting id as shared state so the client can sync.
         let chatId = initialChatId;
-        if (email && !chatId) {
+        if (!chatId) {
           try {
-            const chat = await createChat(email, userText);
-            chatId = chat.id;
+            chatId = await createChat(email, userText);
             send({ type: EventType.STATE_SNAPSHOT, snapshot: { chatId } });
           } catch (e) {
             console.error("[chat-persist] createChat failed:", e);
@@ -169,7 +208,8 @@ export async function POST(req: Request) {
           send({ type: EventType.TEXT_MESSAGE_CONTENT, messageId, delta: text });
         };
 
-        for await (const delta of streamReply(sanitized, reqSignal)) {
+        const replies = isDemo(email) ? streamDemoReply : streamReply;
+        for await (const delta of replies(sanitized, reqSignal)) {
           if (reqSignal.aborted) break;
 
           if (prefixHandled) {
@@ -202,10 +242,7 @@ export async function POST(req: Request) {
         // Client disconnected mid-stream — skip finalization and persistence;
         // we can't deliver anything further, and a half-completed reply isn't
         // worth saving.
-        if (reqSignal.aborted) {
-          controller.close();
-          return;
-        }
+        if (reqSignal.aborted) return;
 
         if (!buffered.trim()) {
           send({
@@ -214,15 +251,13 @@ export async function POST(req: Request) {
             runId,
             message: "Empty model response",
           });
-          controller.close();
           return;
         }
 
         // Persist after the run; failures non-fatal as before.
-        if (email && chatId) {
+        if (chatId && userText) {
           try {
-            if (userText) await appendMessage(chatId, "user", userText);
-            await appendMessage(chatId, "assistant", buffered);
+            await saveExchange(chatId, email, { message: userText, sentAt, reply: buffered });
           } catch (e) {
             console.error("[chat-persist] append failed:", e);
           }
@@ -238,7 +273,7 @@ export async function POST(req: Request) {
           send({ type: EventType.RUN_ERROR, threadId, runId, message });
         }
       } finally {
-        controller.close();
+        close();
       }
     },
   });

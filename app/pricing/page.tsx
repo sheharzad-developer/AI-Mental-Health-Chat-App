@@ -1,119 +1,119 @@
-import Link from "next/link";
+import type { Metadata } from "next";
 import { auth } from "@/auth";
-import { UpgradeButton } from "@/components/UpgradeButton";
+import { AppHeader } from "@/components/AppHeader";
+import { Icon } from "@/components/icons";
+import { Scene } from "@/components/Scene";
+import { accountLabel } from "@/lib/demo";
+
+export const metadata: Metadata = { title: "Plans" };
+
+const FREE = [
+  { text: "20 AI messages per day", included: true },
+  { text: "Basic wellness conversation", included: true },
+  { text: "No community access", included: false },
+  { text: "No priority responses", included: false },
+];
+
+const PREMIUM = [
+  { text: "Unlimited AI messages", included: true },
+  { text: "Community room access", included: true },
+  { text: "Priority responses", included: true },
+  { text: "Cancel anytime", included: true },
+];
 
 export default async function PricingPage() {
   const session = await auth();
   const email = session?.user?.email ?? "";
+  const paymentLink = process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK;
 
   return (
-    <main className="flex min-h-dvh flex-1 flex-col bg-gradient-to-br from-[#e5f0eb] via-[#eef3f0] to-[#e8e6f2] px-4 py-12 dark:from-[#080a09] dark:via-[#0d1210] dark:to-[#0a0c14]">
-      <div className="mx-auto w-full max-w-4xl">
-        <div className="mb-10 text-center">
-          <Link
-            href="/chat"
-            className="text-xs font-medium text-teal-700 hover:underline dark:text-teal-300"
-          >
-            ← Back to chat
-          </Link>
-          <h1 className="mt-3 text-3xl font-bold text-stone-900 dark:text-stone-100">
-            Choose your plan
-          </h1>
-          <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
-            Signed in as <span className="font-medium">{email}</span>
-          </p>
-        </div>
+    <div className="flex min-h-dvh flex-1 flex-col">
+      <AppHeader email={email} />
 
-        <div className="grid gap-6 md:grid-cols-2">
-          {/* Free plan */}
-          <div className="rounded-2xl border border-stone-200 bg-white/70 p-8 shadow-sm backdrop-blur dark:border-stone-800 dark:bg-stone-900/60">
-            <p className="text-xs font-semibold uppercase tracking-wide text-stone-500 dark:text-stone-400">
-              Free
-            </p>
-            <p className="mt-2 text-4xl font-bold text-stone-900 dark:text-stone-100">
-              $0
-              <span className="text-sm font-normal text-stone-500 dark:text-stone-400">
-                /month
-              </span>
-            </p>
-            <ul className="mt-6 space-y-3 text-sm text-stone-700 dark:text-stone-300">
-              <Bullet>20 AI messages per day</Bullet>
-              <Bullet>Basic wellness conversation</Bullet>
-              <Bullet muted>No community access</Bullet>
-              <Bullet muted>No priority responses</Bullet>
-            </ul>
-            <button
-              disabled
-              className="mt-8 w-full rounded-lg bg-stone-200 px-4 py-2.5 text-sm font-medium text-stone-500 dark:bg-stone-800 dark:text-stone-400"
-            >
-              Current plan
-            </button>
-          </div>
-
-          {/* Premium plan */}
-          <div className="relative overflow-hidden rounded-2xl border-2 border-amber-400 bg-white p-8 shadow-lg dark:border-amber-500 dark:bg-stone-900">
-            <div className="absolute right-0 top-0 rounded-bl-2xl bg-gradient-to-br from-amber-400 to-orange-500 px-4 py-1 text-xs font-bold text-white">
-              RECOMMENDED
-            </div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-amber-600 dark:text-amber-400">
-              Premium
-            </p>
-            <p className="mt-2 text-4xl font-bold text-stone-900 dark:text-stone-100">
-              $9.99
-              <span className="text-sm font-normal text-stone-500 dark:text-stone-400">
-                /month
-              </span>
-            </p>
-            <ul className="mt-6 space-y-3 text-sm text-stone-700 dark:text-stone-300">
-              <Bullet>Unlimited AI messages</Bullet>
-              <Bullet>Community room access</Bullet>
-              <Bullet>Priority responses</Bullet>
-              <Bullet>Cancel anytime</Bullet>
-            </ul>
-            <UpgradeButton />
-          </div>
-        </div>
-
-        <p className="mt-8 text-center text-xs text-stone-500 dark:text-stone-400">
-          Secured by Stripe. Test mode — use card{" "}
-          <code className="rounded bg-stone-100 px-1.5 py-0.5 dark:bg-stone-800">
-            4242 4242 4242 4242
-          </code>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-5 pb-32 pt-8 sm:px-8 md:pb-24 lg:pt-12">
+        <h1 className="display text-[clamp(2.5rem,5.5vw,4.25rem)]">Choose your plan</h1>
+        <p className="mt-4 text-lg font-light text-ink-2">
+          Signed in as <span className="break-words font-normal text-ink">{accountLabel(email)}</span>
         </p>
-      </div>
-    </main>
+
+        <div className="mt-10 grid gap-5 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+          <section aria-labelledby="free" className="flex flex-col rounded-[2rem] bg-wash p-6 sm:p-9">
+            <h2 id="free" className="text-xl font-light tracking-tight">
+              Free
+            </h2>
+            <Price amount="$0" />
+            <Features items={FREE} />
+            <p className="mt-auto pt-8 font-medium">This is your current plan</p>
+          </section>
+
+          <section
+            aria-labelledby="premium"
+            className="grid overflow-hidden rounded-[2rem] text-on-deep lg:grid-cols-[minmax(0,1fr)_minmax(0,18rem)]"
+          >
+            <div className="relative h-52 [--horizon:0.6] [--sun-r:52] [--sun-x:0.76] lg:order-last lg:h-auto lg:[--sun-r:74] lg:[--sun-x:0.5]">
+              <Scene />
+            </div>
+            <div className="relative -mt-px bg-deep p-6 pt-5 sm:p-9 lg:-mr-px lg:mt-0">
+              <h2 id="premium" className="text-xl font-light tracking-tight">
+                Premium
+              </h2>
+              <Price amount="$9.99" />
+              <Features items={PREMIUM} />
+              {paymentLink ? (
+                <Subscribe link={paymentLink} />
+              ) : (
+                <p className="mt-8 leading-relaxed text-on-deep-2">
+                  Upgrading isn’t open yet, so there’s nothing to pay.
+                </p>
+              )}
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
   );
 }
 
-function Bullet({
-  children,
-  muted = false,
-}: {
-  children: React.ReactNode;
-  muted?: boolean;
-}) {
+function Subscribe({ link }: { link: string }) {
   return (
-    <li className={`flex items-start gap-2 ${muted ? "opacity-50" : ""}`}>
-      <svg
-        width="18"
-        height="18"
-        viewBox="0 0 24 24"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.5"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-        className={`mt-0.5 shrink-0 ${
-          muted ? "text-stone-400" : "text-emerald-500"
-        }`}
-      >
-        {muted ? (
-          <path d="M18 6 6 18M6 6l12 12" />
-        ) : (
-          <path d="M20 6 9 17l-5-5" />
+    <>
+      <a href={link} className="btn btn-mint mt-8 min-h-12 w-full px-7 sm:w-auto">
+        Subscribe to Premium
+        <Icon name="arrowRight" size={18} />
+      </a>
+      <p className="mt-4 text-sm leading-relaxed text-on-deep-2">
+        Payment is handled by Stripe.
+        {/* Stripe's test payment links look like https://buy.stripe.com/test_… */}
+        {link.includes("/test_") && (
+          <>
+            {" "}
+            This is test mode: use card{" "}
+            <span className="whitespace-nowrap text-on-deep">4242 4242 4242 4242</span>.
+          </>
         )}
-      </svg>
-      <span>{children}</span>
-    </li>
+      </p>
+    </>
+  );
+}
+
+function Price({ amount }: { amount: string }) {
+  return (
+    <p className="mt-2">
+      <span className="display text-6xl sm:text-7xl">{amount}</span>
+      <span className="ml-2 opacity-75">per month</span>
+    </p>
+  );
+}
+
+function Features({ items }: { items: { text: string; included: boolean }[] }) {
+  return (
+    <ul className="mt-7 space-y-3.5">
+      {items.map(({ text, included }) => (
+        <li key={text} className={`flex items-start gap-3 text-lg font-light leading-snug ${included ? "" : "opacity-65"}`}>
+          <Icon name={included ? "check" : "minus"} size={22} className="mt-px" />
+          {text}
+        </li>
+      ))}
+    </ul>
   );
 }

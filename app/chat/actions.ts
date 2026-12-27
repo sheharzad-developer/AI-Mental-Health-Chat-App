@@ -13,6 +13,6 @@ export async function deleteChatAction(chatId: string) {
   const session = await auth();
   if (!session?.user?.email) return;
   await deleteChatDb(chatId, session.user.email);
+  // The sidebar leaves the page only if the open chat was the one deleted.
   revalidatePath("/chat");
-  redirect("/chat");
 }

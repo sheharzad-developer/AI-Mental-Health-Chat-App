@@ -1,48 +1,368 @@
 @import "tailwindcss";
 
+/*
+ * AuraAi design tokens.
+ *
+ * One place, seen by day and by night. Everything starts from the logo: its
+ * mint, and its pulse line settling into calm water under a warm sun.
+ *
+ *   mint   the companion, and anything you can act on
+ *   peach  people: you, the community, a crisis line
+ *   deep   the evergreen of the water, used as a full-width ground
+ */
 :root {
-  --background: #f3f6f4;
-  --foreground: #1a1c1b;
-  --chat-user-bg: linear-gradient(135deg, #0d9488 0%, #0f766e 50%, #115e59 100%);
-  --chat-user-fg: #f8fafc;
-  --chat-bot-bg: rgba(255, 255, 255, 0.92);
-  --chat-bot-fg: #292524;
-  --wellness-glass: rgba(255, 255, 255, 0.55);
-  --wellness-glass-border: rgba(255, 255, 255, 0.65);
-}
+  color-scheme: light;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --paper: #ffffff;
+  --wash: #e8f8f1;
+  --wash-strong: #cff1e3;
+  --ink: #052a22;
+  --ink-2: #33564c;
+  --ink-3: #537067;
+  --rule: #cbe5da;
 
-@keyframes wellness-dot {
-  0%,
-  70%,
-  100% {
-    transform: translateY(0);
-    opacity: 0.35;
-  }
-  35% {
-    transform: translateY(-5px);
-    opacity: 1;
-  }
+  --mint: #00c38e;
+  --mint-press: #00b282;
+  --on-mint: #03211a;
+  --leaf: #006d4e;
+
+  --peach: #ffe6d9;
+  --peach-strong: #ffceb6;
+  --on-peach: #41200f;
+  --on-peach-2: #6d4431;
+
+  --deep: #03382c;
+  --deep-raised: #0b4a3c;
+  --on-deep: #ecfaf5;
+  --on-deep-2: #a9d6c6;
+
+  --field: #00c38e;
+  --on-field: #03211a;
+  --on-field-2: #073f31;
+
+  --danger: #b3261e;
+  --danger-wash: #fdeceb;
+
+  /* The scene: sky, water, crests and sun. Read by lib/scene.ts. */
+  --sky-a: #aeecd6;
+  --sky-b: #d4f6ea;
+  --sky-c: #fff1e2;
+  --sea-a: #9fe9d0;
+  --sea-b: #07a67c;
+  --sea-c: #03382c;
+  --crest-a: #ffffff;
+  --crest-b: #ffffff;
+  --crest-c: #c3ffe8;
+  --sun-a: #ffb891;
+  --sun-b: #ff8560;
+  --sun-glow: #ff9068;
+  --on-sun: #41200f;
+  --horizon: 0.58;
+  --sun-x: 0.74;
+  --sun-r: 110;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0c0b;
-    --foreground: #f5f5f4;
-    --chat-bot-bg: rgba(28, 32, 30, 0.88);
-    --chat-bot-fg: #f5f5f4;
-    --wellness-glass: rgba(28, 32, 30, 0.65);
-    --wellness-glass-border: rgba(255, 255, 255, 0.08);
+    color-scheme: dark;
+
+    --paper: #061b15;
+    --wash: #0b2820;
+    --wash-strong: #113a2f;
+    --ink: #e8f7f1;
+    --ink-2: #abcabf;
+    --ink-3: #84a89b;
+    --rule: #18392f;
+
+    --mint: #12cf9b;
+    --mint-press: #2adbaa;
+    --on-mint: #03211a;
+    --leaf: #58e0b9;
+
+    --peach: #42251a;
+    --peach-strong: #6b3b29;
+    --on-peach: #ffe9df;
+    --on-peach-2: #e3baa7;
+
+    --deep: #02130f;
+    --deep-raised: #0a261e;
+    --on-deep: #e8f7f1;
+    --on-deep-2: #9cc4b6;
+
+    --field: #04503c;
+    --on-field: #ecfaf5;
+    --on-field-2: #b4e2d2;
+
+    --danger: #ffb4ab;
+    --danger-wash: #3b1512;
+
+    --sky-a: #02130f;
+    --sky-b: #05362b;
+    --sky-c: #0f6550;
+    --sea-a: #0f6852;
+    --sea-b: #073f31;
+    --sea-c: #02130f;
+    --crest-a: #e9fff7;
+    --crest-b: #5ff0c4;
+    --crest-c: #00c38e;
+    --sun-a: #ffd8b0;
+    --sun-b: #ff9c76;
+    --sun-glow: #ffaa80;
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
+@theme inline {
+  --color-paper: var(--paper);
+  --color-wash: var(--wash);
+  --color-wash-strong: var(--wash-strong);
+  --color-ink: var(--ink);
+  --color-ink-2: var(--ink-2);
+  --color-ink-3: var(--ink-3);
+  --color-rule: var(--rule);
+  --color-mint: var(--mint);
+  --color-mint-press: var(--mint-press);
+  --color-on-mint: var(--on-mint);
+  --color-leaf: var(--leaf);
+  --color-peach: var(--peach);
+  --color-peach-strong: var(--peach-strong);
+  --color-on-peach: var(--on-peach);
+  --color-on-peach-2: var(--on-peach-2);
+  --color-deep: var(--deep);
+  --color-deep-raised: var(--deep-raised);
+  --color-on-deep: var(--on-deep);
+  --color-on-deep-2: var(--on-deep-2);
+  --color-field: var(--field);
+  --color-on-field: var(--on-field);
+  --color-on-field-2: var(--on-field-2);
+  --color-on-sun: var(--on-sun);
+  --color-danger: var(--danger);
+  --color-danger-wash: var(--danger-wash);
+
+  --font-sans: var(--font-geologica), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@layer base {
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-weight: 350;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  button,
+  [role="tab"],
+  summary {
+    cursor: pointer;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--leaf);
+    outline-offset: 3px;
+  }
+}
+
+/* Headlines: light and open, tightened as they grow. */
+@utility display {
+  font-weight: 300;
+  letter-spacing: -0.035em;
+  line-height: 1.06;
+}
+
+@utility btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0.5rem 1.25rem;
+  border-radius: 999px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  transition:
+    background-color 0.18s,
+    border-color 0.18s,
+    color 0.18s,
+    transform 0.18s;
+
+  &:active {
+    transform: scale(0.98);
+  }
+
+  &:disabled {
+    opacity: 0.55;
+    cursor: not-allowed;
+  }
+}
+
+@utility btn-mint {
+  background: var(--mint);
+  color: var(--on-mint);
+
+  &:hover:not(:disabled) {
+    background: var(--mint-press);
+  }
+}
+
+@utility btn-ink {
+  background: var(--ink);
+  color: var(--paper);
+
+  &:hover:not(:disabled) {
+    background: color-mix(in oklab, var(--ink) 86%, var(--paper));
+  }
+}
+
+@utility btn-line {
+  border: 1px solid color-mix(in oklab, currentColor 32%, transparent);
+  color: inherit;
+
+  &:hover:not(:disabled) {
+    border-color: currentColor;
+  }
+}
+
+@utility field {
+  width: 100%;
+  min-height: 3rem;
+  border: 1px solid color-mix(in oklab, var(--ink-3) 55%, transparent);
+  border-radius: 0.875rem;
+  background: var(--paper);
+  padding: 0.625rem 0.875rem;
+  color: var(--ink);
+  /* 16px keeps iOS from zooming the page when a field takes focus. */
+  font-size: 1rem;
+  transition: border-color 0.18s;
+
+  &::placeholder {
+    color: var(--ink-3);
+  }
+
+  &:focus-visible {
+    border-color: var(--leaf);
+    outline: 3px solid color-mix(in oklab, var(--mint) 35%, transparent);
+    outline-offset: 0;
+  }
+}
+
+/* Before the canvas paints (or without JavaScript) the scene is a plain horizon. */
+@utility scene {
+  background: linear-gradient(
+    var(--sky-a),
+    var(--sky-b) calc(var(--horizon) * 62%),
+    var(--sky-c) calc(var(--horizon) * 100%),
+    var(--sea-b) calc(var(--horizon) * 100%),
+    var(--sea-c)
+  );
+}
+
+/* The landing headline is cut sharp while the scene is stormy, then softens. */
+@utility sharpen {
+  font-variation-settings: "SHRP" 0;
+  transition: font-variation-settings 9s steps(24);
+
+  &[data-sharp="true"] {
+    font-variation-settings: "SHRP" 100;
+    transition: font-variation-settings 0.5s steps(6);
+  }
+}
+
+/* Words of a streaming reply surface one by one. */
+@utility word {
+  animation: surface 0.55s ease-out both;
+}
+
+@utility rise {
+  animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+
+/* Waits a moment, so quick page changes don't flash it. */
+@utility page-progress {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: 60;
+  height: 3px;
+  background: var(--mint);
+  transform-origin: left;
+  animation: fill 8s cubic-bezier(0.1, 0.7, 0.1, 1) 0.15s both;
+}
+
+@keyframes fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(0.92);
+  }
+}
+
+@keyframes surface {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+
+/* WaveArt: the wave slides by one full period, the rider bobs to match it. */
+@keyframes slide {
+  to {
+    transform: translateX(calc(var(--period) * -1px));
+  }
+}
+
+@keyframes bob {
+  from {
+    transform: translateY(calc(var(--amp) * -1px));
+  }
+  to {
+    transform: translateY(calc(var(--amp) * 1px));
+  }
+}
+
+@keyframes trace {
+  from {
+    stroke-dashoffset: 62;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+dialog::backdrop {
+  background: rgb(2 19 15 / 0.6);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
 }

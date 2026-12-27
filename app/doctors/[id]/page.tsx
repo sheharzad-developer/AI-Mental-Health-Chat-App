@@ -1,188 +1,98 @@
-import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import { cache } from "react";
 import { auth } from "@/auth";
 import { AppHeader } from "@/components/AppHeader";
-import { supabaseAdmin, type Doctor } from "@/lib/supabase";
+import { BookingForm } from "@/components/BookingForm";
+import { FormNotice } from "@/components/FormNotice";
+import { Icon } from "@/components/icons";
+import { PageLink } from "@/components/PageLink";
+import { Portrait } from "@/components/Portrait";
+import { tomorrow } from "@/lib/dates";
+import { getDoctor } from "@/lib/doctors";
 import { bookSession } from "./actions";
 
 export const dynamic = "force-dynamic";
 
-const TIME_SLOTS = [
-  { value: "09:00", label: "9:00 AM" },
-  { value: "11:00", label: "11:00 AM" },
-  { value: "14:00", label: "2:00 PM" },
-  { value: "16:00", label: "4:00 PM" },
-];
-
-export default async function DoctorProfilePage({
-  params,
-  searchParams,
-}: {
+type Props = {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ error?: string }>;
-}) {
-  const { id } = await params;
-  const { error } = await searchParams;
-  const session = await auth();
-  const email = session?.user?.email ?? "";
+};
 
-  let doctor: Doctor | null = null;
-  try {
-    const { data } = await supabaseAdmin()
-      .from("doctors")
-      .select("*")
-      .eq("id", id)
-      .maybeSingle();
-    doctor = (data as Doctor) ?? null;
-  } catch {
-    // surface as 404
-  }
+/** What went wrong with a booking. The codes are set in actions.ts. */
+const BOOKING_ERRORS: Record<string, string> = {
+  when: "Please pick a day and a time first.",
+  save: "We couldn’t save your booking. Please try again in a moment.",
+};
 
+// The page and its title both need the therapist, so look them up once.
+const loadDoctor = cache(getDoctor);
+
+export async function generateMetadata({ params }: Props): Promise<Metadata> {
+  const doctor = await loadDoctor((await params).id);
+  return doctor ? { title: `${doctor.name}, ${doctor.specialty}` } : {};
+}
+
+export default async function DoctorProfilePage({ params, searchParams }: Props) {
+  const [{ id }, { error }, session] = await Promise.all([params, searchParams, auth()]);
+  const doctor = await loadDoctor(id);
   if (!doctor) notFound();
 
-  const tomorrow = new Date(Date.now() + 24 * 60 * 60 * 1000)
-    .toISOString()
-    .slice(0, 10);
-
   return (
-    <div className="flex min-h-dvh flex-1 flex-col bg-gradient-to-br from-[#e5f0eb] via-[#eef3f0] to-[#e8e6f2] dark:from-[#080a09] dark:via-[#0d1210] dark:to-[#0a0c14]">
-      <AppHeader email={email} active="doctors" />
+    <div className="flex min-h-dvh flex-1 flex-col">
+      <AppHeader email={session?.user?.email ?? ""} active="doctors" />
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 pb-24 pt-6 sm:px-6 sm:pb-10 sm:pt-8">
-        <Link
-          href="/doctors"
-          className="mb-4 inline-flex items-center gap-1 text-xs font-medium text-stone-600 transition hover:text-stone-900 dark:text-stone-400 dark:hover:text-stone-100"
-        >
-          ← All doctors
-        </Link>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-5 pb-32 pt-3 sm:px-8 md:pb-24">
+        <PageLink href="/doctors" className="btn -ml-3 px-3 font-normal text-ink-2 hover:text-ink">
+          <Icon name="arrowLeft" size={18} />
+          All therapists
+        </PageLink>
 
-        <div className="grid gap-6 lg:grid-cols-[1.2fr_1fr]">
-          {/* Profile card */}
-          <article className="overflow-hidden rounded-3xl border border-stone-200 bg-white shadow-sm dark:border-stone-800 dark:bg-stone-900">
-            <div className="relative h-72 overflow-hidden">
-              {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img
-                src={doctor.photo_url}
-                alt={doctor.name}
-                className="h-full w-full object-cover"
-              />
-              <div className="absolute inset-x-0 bottom-0 h-24 bg-gradient-to-t from-black/60 to-transparent" />
-              <div className="absolute bottom-4 left-6 right-6 text-white">
-                <p className="text-[0.7rem] font-semibold uppercase tracking-[0.12em] opacity-90">
-                  {doctor.specialty}
-                </p>
-                <h1 className="mt-1 text-2xl font-bold sm:text-3xl">
-                  {doctor.name}
-                </h1>
-              </div>
-            </div>
-            <div className="p-7">
-              <p className="text-sm text-stone-500 dark:text-stone-400">
-                {doctor.credentials}
-              </p>
+        <div className="mt-3 grid gap-12 lg:grid-cols-[minmax(0,1fr)_27rem] lg:gap-16">
+          <article>
+            <Portrait
+              src={doctor.photo_url}
+              name={`Portrait of ${doctor.name}`}
+              width={800}
+              height={470}
+              eager
+              moving
+              className="aspect-[4/3.4] rounded-t-[2rem] sm:aspect-[80/47]"
+            />
+            <h1 className="display mt-6 text-[clamp(2.5rem,5.5vw,4.25rem)]">{doctor.name}</h1>
+            <p className="mt-3 text-xl font-light text-leaf">{doctor.specialty}</p>
+            <a href="#book" className="btn btn-mint mt-6 min-h-12 px-6 lg:hidden">
+              Book a session
+            </a>
 
-              <div className="mt-5 grid grid-cols-2 gap-3">
-                <Stat label="Experience" value={`${doctor.years_experience}+ yrs`} />
-                <Stat label="Languages" value={doctor.languages.join(", ")} />
-              </div>
+            <dl className="mt-8 grid gap-x-10 border-t border-rule sm:grid-cols-[auto_auto_1fr]">
+              <Fact label="Qualifications" value={doctor.credentials} />
+              <Fact label="Experience" value={`${doctor.years_experience} years`} />
+              <Fact label="Speaks" value={doctor.languages.join(", ")} />
+            </dl>
 
-              <h2 className="mt-7 text-xs font-semibold uppercase tracking-wider text-stone-700 dark:text-stone-300">
-                About
-              </h2>
-              <p className="mt-2 whitespace-pre-line text-[0.95rem] leading-relaxed text-stone-700 dark:text-stone-300">
-                {doctor.bio}
-              </p>
+            <div className="mt-8 max-w-2xl space-y-4 text-lg font-light leading-relaxed">
+              {doctor.bio.split(/\n+/).map((paragraph, i) => (
+                <p key={i}>{paragraph}</p>
+              ))}
             </div>
           </article>
 
-          {/* Booking sidebar */}
-          <aside className="lg:sticky lg:top-24 lg:self-start">
-            <div className="rounded-3xl border border-teal-200 bg-gradient-to-br from-white to-teal-50/40 p-7 shadow-sm dark:border-teal-900/60 dark:from-stone-900 dark:to-teal-950/30">
-              <div className="flex items-baseline justify-between">
-                <h2 className="text-lg font-bold text-stone-900 dark:text-stone-100">
-                  Book a session
-                </h2>
-                <span className="text-2xl font-bold text-teal-700 dark:text-teal-300">
-                  $9.99
-                </span>
-              </div>
-              <p className="mt-1 text-xs text-stone-600 dark:text-stone-400">
-                30-minute video session · Reserved on payment
-              </p>
-
+          <aside id="book" className="scroll-mt-20 lg:sticky lg:top-24 lg:self-start">
+            <div className="rounded-[2rem] bg-wash p-5 sm:p-7">
               {error && (
-                <p className="mt-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700 dark:bg-rose-950/40 dark:text-rose-300">
-                  {error}
-                </p>
+                <FormNotice>{BOOKING_ERRORS[error] ?? "Something went wrong. Please try again."}</FormNotice>
               )}
-
-              <form
+              <div className="flex items-baseline justify-between gap-4">
+                <h2 className="text-2xl font-light tracking-tight">Book a session</h2>
+                <p className="text-2xl font-light tracking-tight">$9.99</p>
+              </div>
+              <p className="mt-1 text-ink-2">30 minutes, by video</p>
+              <BookingForm
                 action={bookSession.bind(null, doctor.id)}
-                className="mt-5 space-y-4"
-              >
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium text-stone-700 dark:text-stone-300">
-                    Date
-                  </label>
-                  <input
-                    type="date"
-                    name="date"
-                    min={tomorrow}
-                    defaultValue={tomorrow}
-                    required
-                    className="w-full rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/30 dark:border-stone-700 dark:bg-stone-950"
-                  />
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium text-stone-700 dark:text-stone-300">
-                    Time
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {TIME_SLOTS.map((s, i) => (
-                      <label
-                        key={s.value}
-                        className="cursor-pointer"
-                      >
-                        <input
-                          type="radio"
-                          name="time"
-                          value={s.value}
-                          defaultChecked={i === 1}
-                          className="peer sr-only"
-                          required
-                        />
-                        <span className="block rounded-lg border border-stone-300 bg-white px-3 py-2 text-center text-sm text-stone-700 transition peer-checked:border-teal-500 peer-checked:bg-teal-600 peer-checked:text-white peer-checked:shadow-sm hover:border-stone-400 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-300">
-                          {s.label}
-                        </span>
-                      </label>
-                    ))}
-                  </div>
-                </div>
-
-                <div>
-                  <label className="mb-1.5 block text-xs font-medium text-stone-700 dark:text-stone-300">
-                    Notes <span className="font-normal text-stone-400">(optional)</span>
-                  </label>
-                  <textarea
-                    name="notes"
-                    rows={3}
-                    maxLength={500}
-                    placeholder="Anything the doctor should know in advance?"
-                    className="w-full resize-none rounded-lg border border-stone-300 bg-white px-3 py-2 text-sm outline-none focus:border-teal-500 focus:ring-2 focus:ring-teal-500/30 dark:border-stone-700 dark:bg-stone-950"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full rounded-xl bg-gradient-to-r from-teal-600 to-emerald-600 px-4 py-3 text-sm font-semibold text-white shadow-md transition hover:shadow-lg"
-                >
-                  Continue to payment →
-                </button>
-                <p className="text-center text-[0.7rem] text-stone-500 dark:text-stone-500">
-                  Secured by Stripe · Cancel anytime
-                </p>
-              </form>
+                firstDay={tomorrow()}
+                takesPayment={Boolean(process.env.NEXT_PUBLIC_STRIPE_PAYMENT_LINK)}
+              />
             </div>
           </aside>
         </div>
@@ -191,15 +101,11 @@ export default async function DoctorProfilePage({
   );
 }
 
-function Stat({ label, value }: { label: string; value: string }) {
+function Fact({ label, value }: { label: string; value: string }) {
   return (
-    <div className="rounded-xl bg-stone-50 p-3 dark:bg-stone-800/40">
-      <p className="text-[0.65rem] font-medium uppercase tracking-wider text-stone-500 dark:text-stone-400">
-        {label}
-      </p>
-      <p className="mt-1 text-sm font-semibold text-stone-900 dark:text-stone-100">
-        {value}
-      </p>
+    <div className="border-b border-rule py-4 sm:border-b-0">
+      <dt className="text-sm text-ink-3">{label}</dt>
+      <dd className="mt-0.5">{value}</dd>
     </div>
   );
 }

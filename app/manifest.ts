@@ -5,12 +5,12 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "AuraAi",
     short_name: "AuraAi",
     description:
-      "A calm, supportive space for everyday emotional well-being—not a substitute for professional care.",
+      "A calm, supportive space for everyday emotional well-being, not a substitute for professional care.",
     start_url: "/",
     display: "standalone",
     orientation: "portrait-primary",
-    background_color: "#e5f0eb",
-    theme_color: "#0f766e",
+    background_color: "#aeecd6",
+    theme_color: "#aeecd6",
     categories: ["health", "lifestyle"],
     icons: [
       {
@@ -26,7 +26,7 @@ export default function manifest(): MetadataRoute.Manifest {
         purpose: "any",
       },
       {
-        src: "/icon-512.png",
+        src: "/icon-maskable-512.png",
         sizes: "512x512",
         type: "image/png",
         purpose: "maskable",

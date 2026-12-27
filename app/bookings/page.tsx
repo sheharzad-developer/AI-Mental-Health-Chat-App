@@ -1,170 +1,174 @@
-import Link from "next/link";
+import type { Metadata } from "next";
 import { auth } from "@/auth";
 import { AppHeader } from "@/components/AppHeader";
-import { supabaseAdmin, type Booking, type Doctor } from "@/lib/supabase";
+import { PageLink } from "@/components/PageLink";
+import { Portrait, PortraitDot } from "@/components/Portrait";
+import { WaveArt } from "@/components/WaveArt";
+import { listBookings, type Booking, type BookingStatus } from "@/lib/bookings";
+import { splitByNow, untilDay } from "@/lib/dates";
+import { prepareDemo } from "@/lib/demo";
 
 export const dynamic = "force-dynamic";
 
-type BookingWithDoctor = Booking & {
-  doctors: Pick<Doctor, "name" | "specialty" | "photo_url"> | null;
+export const metadata: Metadata = { title: "Your sessions" };
+
+const STATUS: Record<BookingStatus, string> = {
+  booked: "Booked, nothing to pay",
+  paid: "Paid",
+  pending_payment: "Payment not confirmed",
+  cancelled: "Cancelled",
 };
 
-export default async function BookingsPage() {
-  const session = await auth();
+type Props = { searchParams: Promise<{ new?: string }> };
+
+export default async function BookingsPage({ searchParams }: Props) {
+  const [session, { new: newId }] = await Promise.all([auth(), searchParams]);
   const email = session!.user!.email!;
 
-  let bookings: BookingWithDoctor[] = [];
-  let loadError: string | null = null;
-  try {
-    const { data, error } = await supabaseAdmin()
-      .from("bookings")
-      .select("*, doctors(name, specialty, photo_url)")
-      .eq("user_email", email)
-      .order("scheduled_for", { ascending: true });
-    if (error) loadError = error.message;
-    else bookings = (data as BookingWithDoctor[]) ?? [];
-  } catch (e) {
-    loadError = e instanceof Error ? e.message : "Failed to load.";
-  }
-
-  const now = Date.now();
-  const upcoming = bookings.filter((b) => new Date(b.scheduled_for).getTime() >= now);
-  const past = bookings.filter((b) => new Date(b.scheduled_for).getTime() < now);
+  await prepareDemo(email);
+  const bookings = await listBookings(email);
+  const { upcoming, past } = splitByNow(bookings, (b) => b.scheduled_for);
+  const next = upcoming.find((b) => b.status !== "cancelled");
+  // Right after booking, that session leads, even when another one is sooner.
+  const booked = upcoming.find((b) => b.id === newId);
+  const first = booked ?? next;
+  const others = upcoming.filter((b) => b !== first);
 
   return (
-    <div className="flex min-h-dvh flex-1 flex-col bg-gradient-to-br from-[#e5f0eb] via-[#eef3f0] to-[#e8e6f2] dark:from-[#080a09] dark:via-[#0d1210] dark:to-[#0a0c14]">
+    <div className="flex min-h-dvh flex-1 flex-col">
       <AppHeader email={email} active="bookings" />
 
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pb-24 pt-8 sm:px-6 sm:pb-10 sm:pt-10">
-        <h1 className="text-3xl font-bold tracking-tight text-stone-900 dark:text-stone-100">
-          My bookings
-        </h1>
-        <p className="mt-2 text-sm text-stone-600 dark:text-stone-400">
-          Your upcoming and past sessions, in one place.
-        </p>
+      <main className="mx-auto w-full max-w-7xl flex-1 px-5 pb-32 pt-8 sm:px-8 md:pb-24 lg:pt-12">
+        <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-4">
+          <h1 className="display text-[clamp(2.5rem,5.5vw,4.25rem)]">Your sessions</h1>
+          {bookings.length > 0 && (
+            <PageLink href="/doctors" className="btn btn-line">
+              Book another
+            </PageLink>
+          )}
+        </div>
 
-        {loadError && (
-          <div className="mt-6 rounded-xl border border-amber-300 bg-amber-50 p-4 text-sm text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300">
-            <strong>Setup needed:</strong> {loadError}
-          </div>
+        {bookings.length === 0 && <Empty />}
+        {first && <MainSession booking={first} isNew={first === booked} />}
+        {others.length > 0 && (
+          <Sessions title={first && first === next ? "After that" : "Coming up"} items={others} />
         )}
-
-        {bookings.length === 0 && !loadError && (
-          <div className="mt-10 rounded-3xl border border-dashed border-stone-300 p-12 text-center dark:border-stone-700">
-            <div className="mx-auto mb-3 grid h-12 w-12 place-items-center rounded-full bg-stone-100 dark:bg-stone-800">
-              <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-stone-400">
-                <rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
-              </svg>
-            </div>
-            <p className="text-sm text-stone-600 dark:text-stone-400">
-              No bookings yet.
-            </p>
-            <Link
-              href="/doctors"
-              className="mt-4 inline-block rounded-full bg-teal-600 px-5 py-2 text-sm font-medium text-white transition hover:bg-teal-700"
-            >
-              Browse doctors
-            </Link>
-          </div>
-        )}
-
-        {upcoming.length > 0 && (
-          <Section title="Upcoming" items={upcoming} />
-        )}
-        {past.length > 0 && (
-          <Section title="Past" items={past} muted />
-        )}
+        {past.length > 0 && <Sessions title="Past" items={past} />}
       </main>
     </div>
   );
 }
 
-function Section({
-  title,
-  items,
-  muted = false,
-}: {
-  title: string;
-  items: BookingWithDoctor[];
-  muted?: boolean;
-}) {
+const dayOf = (date: Date) =>
+  date.toLocaleDateString("en-US", { weekday: "long", month: "long", day: "numeric" });
+
+const timeOf = (date: Date) =>
+  date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" });
+
+function MainSession({ booking, isNew }: { booking: Booking; isNew: boolean }) {
+  const date = new Date(booking.scheduled_for);
+  const therapist = booking.therapist;
   return (
-    <section className="mt-8">
-      <h2 className="mb-3 text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400">
-        {title} · {items.length}
-      </h2>
-      <ul className="space-y-3">
-        {items.map((b) => (
-          <BookingCard key={b.id} booking={b} muted={muted} />
+    <section
+      aria-labelledby="main-session"
+      className="mt-10 grid overflow-hidden rounded-[2rem] bg-deep text-on-deep [--water:var(--deep)] md:grid-cols-[minmax(0,1fr)_minmax(0,25rem)]"
+    >
+      <div className="flex flex-col p-6 sm:p-10">
+        <h2 id="main-session" className="text-on-deep-2">
+          {isNew ? "Your session is booked" : `Your next session is ${untilDay(date)}`}
+        </h2>
+        <p className="display mt-4 text-[clamp(2.25rem,4.8vw,4rem)]">
+          {dayOf(date)}
+          <span className="block">at {timeOf(date)}</span>
+        </p>
+        <div className="mt-10 md:mt-auto md:pt-14">
+          <p className="text-2xl font-light tracking-tight">{therapist.name}</p>
+          <p className="mt-1 text-on-deep-2">{therapist.specialty}</p>
+          {booking.notes && (
+            <p className="mt-4 max-w-md leading-relaxed text-on-deep-2">
+              Your note: “{booking.notes}”
+            </p>
+          )}
+          <p className="mt-6 text-sm text-on-deep-2">
+            30 minutes, by video. {STATUS[booking.status]}.
+          </p>
+        </div>
+      </div>
+      <Portrait
+        src={therapist.photo_url}
+        name={`Portrait of ${therapist.name}`}
+        width={400}
+        height={460}
+        eager
+        moving
+        className="order-first h-72 md:order-none md:h-full md:min-h-[27rem]"
+      />
+    </section>
+  );
+}
+
+function Sessions({ title, items }: { title: string; items: Booking[] }) {
+  return (
+    <section className="mt-14">
+      <h2 className="text-2xl font-light tracking-tight">{title}</h2>
+      <ul className="mt-4 border-b border-rule">
+        {items.map((booking) => (
+          <Row key={booking.id} booking={booking} />
         ))}
       </ul>
     </section>
   );
 }
 
-function BookingCard({
-  booking,
-  muted = false,
-}: {
-  booking: BookingWithDoctor;
-  muted?: boolean;
-}) {
+function Row({ booking }: { booking: Booking }) {
   const date = new Date(booking.scheduled_for);
-  const statusStyles =
-    booking.status === "paid"
-      ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
-      : booking.status === "cancelled"
-      ? "bg-stone-200 text-stone-600 dark:bg-stone-800 dark:text-stone-400"
-      : "bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300";
-
+  const therapist = booking.therapist;
   return (
-    <li
-      className={`flex items-start gap-4 rounded-2xl border bg-white p-4 shadow-sm transition hover:shadow dark:bg-stone-900 ${
-        muted
-          ? "border-stone-200/70 opacity-80 dark:border-stone-800/70"
-          : "border-stone-200 dark:border-stone-800"
-      }`}
-    >
-      {booking.doctors?.photo_url && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img
-          src={booking.doctors.photo_url}
-          alt={booking.doctors.name}
-          className="h-16 w-16 shrink-0 rounded-2xl object-cover ring-2 ring-white dark:ring-stone-900"
-        />
-      )}
-      <div className="min-w-0 flex-1">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <h3 className="truncate font-semibold text-stone-900 dark:text-stone-100">
-              {booking.doctors?.name ?? "Doctor"}
-            </h3>
-            <p className="text-xs text-teal-700 dark:text-teal-400">
-              {booking.doctors?.specialty}
-            </p>
-          </div>
-          <span
-            className={`shrink-0 rounded-full px-2.5 py-0.5 text-[0.65rem] font-semibold uppercase tracking-wide ${statusStyles}`}
-          >
-            {booking.status.replace("_", " ")}
-          </span>
-        </div>
-        <p className="mt-2 flex items-center gap-2 text-sm text-stone-700 dark:text-stone-300">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-stone-400">
-            <rect x="3" y="4" width="18" height="18" rx="2" ry="2" /><line x1="16" y1="2" x2="16" y2="6" /><line x1="8" y1="2" x2="8" y2="6" /><line x1="3" y1="10" x2="21" y2="10" />
-          </svg>
-          <span>
-            {date.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}
-            {" · "}
-            {date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}
-          </span>
+    <li className="grid grid-cols-[3rem_3.5rem_minmax(0,1fr)] items-center gap-x-4 gap-y-1 border-t border-rule py-5 sm:grid-cols-[3.5rem_3.5rem_minmax(0,1fr)_auto] sm:gap-x-6">
+      <p className="text-center" aria-hidden>
+        <span className="block text-sm text-ink-3">
+          {date.toLocaleDateString("en-US", { month: "short" })}
+        </span>
+        <span className="display block text-4xl">{date.getDate()}</span>
+      </p>
+      <PortraitDot src={therapist.photo_url} name="" />
+      <div className="col-start-3">
+        <h3 className="text-lg font-medium leading-snug">{therapist.name}</h3>
+        <p className="mt-0.5 text-ink-2">
+          {dayOf(date)} at {timeOf(date)}
         </p>
         {booking.notes && (
-          <p className="mt-2 rounded-lg bg-stone-50 px-3 py-2 text-xs italic text-stone-600 dark:bg-stone-800/40 dark:text-stone-400">
-            “{booking.notes}”
-          </p>
+          <p className="mt-1 max-w-xl text-sm leading-relaxed text-ink-3">“{booking.notes}”</p>
         )}
       </div>
+      <p className="col-start-3 text-sm text-ink-2 sm:col-start-4">{STATUS[booking.status]}</p>
     </li>
+  );
+}
+
+function Empty() {
+  return (
+    <section className="mt-10 overflow-hidden rounded-[2rem] bg-deep text-on-deep md:grid md:grid-cols-2">
+      <div className="p-6 sm:p-10 lg:py-16">
+        <h2 className="display text-[clamp(1.875rem,3.6vw,3rem)]">Nothing booked yet</h2>
+        <p className="mt-4 max-w-md text-lg font-light leading-relaxed text-on-deep-2">
+          When you’d like to talk to a person, pick a therapist and a time. Your sessions will show
+          here.
+        </p>
+        <PageLink href="/doctors" className="btn btn-mint mt-8 min-h-12 px-6">
+          Meet the therapists
+        </PageLink>
+      </div>
+      <div className="h-52 md:h-auto md:[mask-image:linear-gradient(90deg,transparent,black_45%)]">
+        <WaveArt
+          width={600}
+          height={360}
+          lines={[
+            { y: 158, amp: 30, period: 380, seconds: 9, stroke: "#00c38e", width: 3, rider: { x: 296, r: 18, fill: "#ffb891" } },
+            { y: 212, amp: 30, period: 380, seconds: 9, stroke: "#c3ffe8", width: 3, rider: { x: 392, r: 18, fill: "#ffffff" } },
+          ]}
+        />
+      </div>
+    </section>
   );
 }
